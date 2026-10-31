@@ -491,8 +491,13 @@ jobs:
             [void]$notes.Add("- No additional commit subjects found.")
           }
 
+          if ([string]::IsNullOrWhiteSpace(($notes -join ""))) {
+            Write-Error "Generated release notes are empty."
+            exit 1
+          }
+
           $notes | Set-Content -Path "release-notes.md" -Encoding UTF8
-          Write-Host "Generated release-notes.md"
+          Write-Host "Generated release-notes.md ($((Get-Item 'release-notes.md').Length) bytes)"
 
       - name: Upload release assets
         uses: softprops/action-gh-release@v2
@@ -500,3 +505,12 @@ jobs:
           files: release-assets/*
           fail_on_unmatched_files: true
           body_path: release-notes.md
+
+      - name: Ensure release notes are attached
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release edit "${GITHUB_REF_NAME}" --notes-file release-notes.md
+          echo "Attached $(wc -c < release-notes.md) bytes of release notes."

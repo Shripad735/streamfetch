@@ -59,6 +59,7 @@ function DownloadCard({ job, selected, onSelect, onPause, onResume, onCancel, on
         {job.speed && <Badge variant="muted">{job.speed}</Badge>}
         {job.eta && <Badge variant="muted">ETA {job.eta}</Badge>}
         {job.sizeLabel && <Badge variant="muted">{job.sizeLabel}</Badge>}
+        {Number(job.trackIndex || 0) > 1 && <Badge variant="muted">Track {job.trackIndex}</Badge>}
         {turboEnabled && <Badge variant="warning">Turbo x{job.concurrentFragments}</Badge>}
       </div>
 

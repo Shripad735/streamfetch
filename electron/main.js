@@ -587,11 +587,15 @@ function parseProgressLine(line) {
 
   const speedMatch = line.match(/at\s+(.+?)\s+ETA/i);
   const etaMatch = line.match(/ETA\s+([0-9:]+)/i);
+  const sizeMatch = line.match(/\bof\s+~?\s*([\d.]+\s*[KMGT]?i?B)\b/i);
+  const fragMatch = line.match(/\(frag\s+(\d+)\/(\d+)\)/i);
 
   return {
     percent: Number(percentMatch[1]),
     speed: speedMatch ? speedMatch[1].trim() : "",
-    eta: etaMatch ? etaMatch[1].trim() : ""
+    eta: etaMatch ? etaMatch[1].trim() : "",
+    sizeLabel: sizeMatch ? sizeMatch[1].replace(/\s+/g, "") : "",
+    fragments: fragMatch ? `${fragMatch[1]}/${fragMatch[2]}` : ""
   };
 }
 
@@ -1333,6 +1337,10 @@ async function startJob(job) {
   try {
     runningJobId = job.id;
     job.outputPath = "";
+    job.phase = "";
+    job.sizeLabel = "";
+    job.fragments = "";
+    job.trackIndex = 0;
     setJobStatus(job, JOB_STATUS.DOWNLOADING, "Download started.");
     sendJobsSnapshot();
     schedulePersist();
@@ -1500,6 +1508,25 @@ async function startJob(job) {
         job.outputPath = outputCandidate;
       }
 
+      if (/^\[download\] Destination:/i.test(line)) {
+        job.trackIndex = Math.min(9, Number(job.trackIndex || 0) + 1);
+      }
+
+      if (/^\[(Merger|ExtractAudio|FixupM3u8|VideoRemuxer|VideoConvertor)\]/i.test(line) && job.phase !== "merging") {
+        job.phase = "merging";
+        job.speed = "";
+        job.eta = "Finalizing";
+        sendToRenderer("video:download-progress", {
+          jobId: job.id,
+          percent: Math.max(99, Number(job.progress || 0)),
+          speed: "",
+          eta: "Finalizing",
+          sizeLabel: job.sizeLabel || "",
+          phase: "merging",
+          trackIndex: Number(job.trackIndex || 0)
+        });
+      }
+
       if (job.clipEnabled && job.clipStartSeconds !== null && job.clipEndSeconds !== null) {
         const clipDuration = Math.max(1, Number(job.clipEndSeconds) - Number(job.clipStartSeconds));
         const ffmpegProgress = parseFfmpegProgress(line);
@@ -1536,11 +1563,18 @@ async function startJob(job) {
       job.progress = percent;
       job.speed = progress.speed || "";
       job.eta = progress.eta || (job.clipEnabled && percent >= 99 ? "Processing" : "");
+      job.phase = "";
+      job.sizeLabel = progress.sizeLabel || job.sizeLabel || "";
+      job.fragments = progress.fragments || "";
       sendToRenderer("video:download-progress", {
         jobId: job.id,
         percent: job.progress,
         speed: job.speed,
-        eta: job.eta
+        eta: job.eta,
+        sizeLabel: job.sizeLabel,
+        fragments: job.fragments,
+        phase: "",
+        trackIndex: Number(job.trackIndex || 0)
       });
     });
     };
@@ -1596,6 +1630,7 @@ async function startJob(job) {
         job.progress = 100;
         job.speed = "";
         job.eta = "00:00";
+        job.phase = "";
         setJobStatus(job, JOB_STATUS.COMPLETED, "Download completed.");
         sendToRenderer("video:download-progress", { jobId: job.id, percent: 100, speed: "", eta: "00:00" });
         sendToRenderer("video:download-complete", {

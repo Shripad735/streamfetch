@@ -42,7 +42,11 @@ export function useDownloadJobs({
           ...job,
           progress: Number(payload.percent || 0),
           speed: payload.speed || "",
-          eta: payload.eta || ""
+          eta: payload.eta || "",
+          sizeLabel: payload.sizeLabel || job.sizeLabel || "",
+          fragments: payload.fragments || job.fragments || "",
+          phase: payload.phase || "",
+          trackIndex: Number(payload.trackIndex || 0)
         }));
       }),
       window.electronAPI.onDownloadStatus((payload) => {

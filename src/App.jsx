@@ -294,9 +294,6 @@ function App() {
             onChooseFolder={workspace.chooseDownloadFolder}
             onQueueDownload={workspace.queueDownload}
             errorMessage={workspace.errorMessage}
-            ytDlpState={ytDlpState}
-            onCheckYtDlpUpdate={checkYtDlpUpdate}
-            onRunYtDlpUpdate={runYtDlpUpdate}
             activeCookieBrowser={workspace.activeCookieBrowser}
             activeCookiesFile={workspace.activeCookiesFile}
           />

@@ -4,11 +4,23 @@ import VideoInfoSkeleton from "../VideoInfoSkeleton";
 import Card from "../ui/Card";
 import Button from "../ui/Button";
 import Badge from "../ui/Badge";
+import Icon from "../ui/Icon";
 import Input from "../ui/Input";
 import ScrollArea from "../ui/ScrollArea";
+import Separator from "../ui/Separator";
+import Switch from "../ui/Switch";
 import { formatFormatOption } from "../../lib/app-formatters";
 import { CONCURRENT_FRAGMENT_OPTIONS, QUALITY_OPTIONS } from "../../lib/app-constants";
 import { formatSecondsToClock } from "../../lib/time";
+
+function OptionSummaryRow({ label, value }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span>{label}</span>
+      <span className="truncate text-right font-medium text-app-text">{value}</span>
+    </div>
+  );
+}
 
 function NewDownloadView({
   hasElectron,
@@ -41,20 +53,32 @@ function NewDownloadView({
   onChooseFolder,
   onQueueDownload,
   errorMessage,
-  ytDlpState,
-  onCheckYtDlpUpdate,
-  onRunYtDlpUpdate,
   activeCookieBrowser,
   activeCookiesFile
 }) {
   const turboEnabled = concurrentFragments > 1;
-  const accelerationStatusText = turboEnabled
-    ? "Turbo mode is active. StreamFetch will request more fragments for compatible streams."
-    : "Turbo mode is off. StreamFetch will download with the standard single-fragment strategy.";
+  const clipReady =
+    clipEnabled && clipRangeState.valid && clipRangeState.normalizedStart && clipRangeState.normalizedEnd;
+  const canQueue = Boolean(url.trim()) && Boolean(downloadFolder) && (!clipEnabled || clipRangeState.valid);
+  const itemCountLabel = videoInfo?.isPlaylist ? `${videoInfo.playlistCount || 0} playlist items` : "1 item";
+
+  const handleToggleClip = () => {
+    if (clipEnabled) {
+      setClipEnabled(false);
+      setClipStart("");
+      setClipEnd("");
+      return;
+    }
+
+    const duration = Number(videoInfo?.duration || 0) || 0;
+    setClipStart("00:00:00");
+    setClipEnd(duration ? formatSecondsToClock(duration) : "");
+    setClipEnabled(true);
+  };
 
   return (
-    <div className="grid h-full min-h-0 gap-4 p-4 xl:grid-cols-[minmax(0,1.2fr)_380px] xl:p-6">
-      <ScrollArea className="min-h-0 pr-1">
+    <div className="flex h-full min-h-0 flex-col gap-4 p-4 xl:flex-row xl:p-6">
+      <ScrollArea className="min-h-0 min-w-0 flex-1 pr-1">
         <div className="space-y-4 pb-2">
           {!hasElectron && (
             <div className="rounded-2xl border border-app-dangerBorder bg-app-dangerBg px-4 py-3 text-sm text-app-dangerText">
@@ -67,7 +91,7 @@ function NewDownloadView({
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-app-infoText">Update available</p>
-                  <h3 className="mt-2 font-display text-lg font-semibold text-app-text">
+                  <h3 className="mt-1.5 font-display text-base font-semibold text-app-text">
                     StreamFetch {appUpdateState.latestTag || appUpdateState.latestVersion || "latest"} is ready
                   </h3>
                   <p className="mt-1 text-sm text-app-muted">
@@ -85,41 +109,38 @@ function NewDownloadView({
             <div className="flex flex-col gap-3 md:flex-row md:items-end">
               <Input
                 className="flex-1"
-                label="Video URL"
+                label="Video or playlist URL"
                 value={url}
                 onChange={(event) => setUrl(event.target.value)}
-                placeholder="Paste a video or playlist URL here..."
+                placeholder="Paste a link from YouTube or any yt-dlp supported site"
+                spellCheck={false}
+                autoComplete="off"
+                autoFocus
               />
               <Button size="lg" onClick={onFetchInfo} disabled={!url.trim() || fetchingInfo}>
                 {fetchingInfo ? "Fetching..." : "Inspect"}
               </Button>
             </div>
+
+            <div className="mt-4 flex flex-col gap-2 rounded-xl border border-app-border bg-app-cardMuted px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-center gap-2 text-sm text-app-muted">
+                <Icon name="clipboard" className="h-4 w-4 shrink-0" />
+                <span className="truncate">Auto-detect YouTube links copied to the clipboard</span>
+              </div>
+              <Switch
+                className="shrink-0 scale-90 sm:scale-100"
+                checked={clipboardWatcherEnabled}
+                onCheckedChange={onToggleClipboardWatcher}
+                disabled={!hasElectron}
+              />
+            </div>
+
             {(activeCookieBrowser || activeCookiesFile) && (
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 {activeCookieBrowser && <Badge variant="info">Auth via {activeCookieBrowser}</Badge>}
                 {activeCookiesFile && <Badge variant="warning">Cookies file attached</Badge>}
               </div>
             )}
-          </Card>
-
-          <Card className="p-5">
-            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-app-muted">Clipboard assistant</p>
-                <h3 className="mt-2 font-display text-lg font-semibold text-app-text">Fetch copied YouTube links faster</h3>
-                <p className="mt-1 text-sm text-app-muted">
-                  StreamFetch can detect copied links and offer a one-click metadata fetch while the window stays visible.
-                </p>
-                <div className="mt-3">
-                  <Badge variant={clipboardWatcherEnabled ? "success" : "muted"}>
-                    {clipboardWatcherEnabled ? "Watcher enabled" : "Watcher disabled"}
-                  </Badge>
-                </div>
-              </div>
-              <Button variant={clipboardWatcherEnabled ? "primary" : "secondary"} onClick={onToggleClipboardWatcher}>
-                {clipboardWatcherEnabled ? "Disable watcher" : "Enable watcher"}
-              </Button>
-            </div>
           </Card>
 
           {fetchingInfo && <VideoInfoSkeleton />}
@@ -137,13 +158,13 @@ function NewDownloadView({
           <Card className="p-5">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-app-muted">Download setup</p>
-                <h3 className="mt-2 font-display text-lg font-semibold text-app-text">Structured options</h3>
+                <h3 className="font-display text-base font-semibold text-app-text">Download options</h3>
+                <p className="mt-1 text-sm text-app-muted">Pick a format, trim the clip, then queue it.</p>
               </div>
               <Badge variant="muted">{videoInfo?.isPlaylist ? "Playlist" : "Single item"}</Badge>
             </div>
 
-            <div className="mt-5 grid gap-4 md:grid-cols-3">
+            <div className="mt-4 grid gap-4 md:grid-cols-3">
               <Input as="select" value={mode} onChange={(event) => setMode(event.target.value)} label="Format type">
                 <option value="video">Video MP4</option>
                 <option value="audio">Audio MP3</option>
@@ -179,171 +200,182 @@ function NewDownloadView({
               </Input>
             </div>
 
-            <div className="mt-5 rounded-[24px] border border-app-border bg-app-cardMuted p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="font-display text-base font-semibold text-app-text">Clip range</p>
-                  <p className="mt-1 text-sm text-app-muted">Download only the exact section you need.</p>
-                </div>
-                <Button
-                  size="sm"
-                  variant={clipEnabled ? "primary" : "secondary"}
-                  disabled={Boolean(videoInfo?.isPlaylist)}
-                  onClick={() => {
-                    setClipEnabled((prev) => {
-                      const next = !prev;
-                      if (!next) {
-                        setClipStart("");
-                        setClipEnd("");
-                      } else {
-                        const duration = Number(videoInfo?.duration || 0) || 0;
-                        setClipStart("00:00:00");
-                        setClipEnd(duration ? formatSecondsToClock(duration) : "");
-                      }
-                      return next;
-                    });
-                  }}
-                >
-                  {clipEnabled ? "Range on" : "Range off"}
-                </Button>
-              </div>
+            <Separator className="my-5" />
 
-              {videoInfo?.isPlaylist && <p className="mt-3 text-xs text-app-muted">Clip range is available only for single videos.</p>}
-
-              {clipEnabled && !videoInfo?.isPlaylist && (
-                <div className="mt-4">
-                  <ClipStudio
-                    durationSeconds={videoInfo?.duration || 0}
-                    startValue={clipStart}
-                    endValue={clipEnd}
-                    onStartChange={setClipStart}
-                    onEndChange={setClipEnd}
-                    disabled={!videoInfo?.duration}
-                  />
-                  <div className="mt-4 grid gap-4 md:grid-cols-2">
-                    <Input
-                      label="Start time"
-                      value={clipStart}
-                      onChange={(event) => setClipStart(event.target.value)}
-                      placeholder="00:00:00"
-                    />
-                    <Input
-                      label="End time"
-                      value={clipEnd}
-                      onChange={(event) => setClipEnd(event.target.value)}
-                      placeholder={videoInfo?.duration ? formatSecondsToClock(videoInfo.duration) : "00:30"}
-                    />
-                  </div>
-                  {clipRangeState.valid ? (
-                    clipRangeState.normalizedStart && clipRangeState.normalizedEnd ? (
-                      <p className="mt-3 text-sm font-medium text-app-accent">
-                        Clip: {clipRangeState.normalizedStart} to {clipRangeState.normalizedEnd}
-                      </p>
-                    ) : null
-                  ) : (
-                    <p className="mt-3 text-sm text-app-dangerText">{clipRangeState.error}</p>
-                  )}
-                </div>
-              )}
-            </div>
-          </Card>
-
-          <Card className="p-5">
-            <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-app-muted">Acceleration</p>
-                <h3 className="mt-2 font-display text-lg font-semibold text-app-text">Turbo fragments</h3>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-app-text">Clip range</p>
                 <p className="mt-1 text-sm text-app-muted">
-                  Turbo mode uses yt-dlp concurrent fragments on compatible streams.
+                  {videoInfo?.isPlaylist
+                    ? "Available for single videos only."
+                    : "Download just the part you need instead of the whole video."}
                 </p>
               </div>
-              <div className="inline-flex rounded-xl border border-app-border bg-app-cardMuted p-1">
-                <button
-                  type="button"
-                  className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${!turboEnabled ? "bg-app-card text-app-text shadow-sm" : "text-app-muted"}`}
-                  onClick={() => setConcurrentFragments(1)}
-                >
-                  Off
-                </button>
-                <button
-                  type="button"
-                  className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${turboEnabled ? "bg-app-accent text-white shadow-sm" : "text-app-muted"}`}
-                  onClick={() => setConcurrentFragments((prev) => (prev > 1 ? prev : 8))}
-                >
-                  On
-                </button>
-              </div>
+              <Button
+                size="sm"
+                variant={clipEnabled ? "primary" : "secondary"}
+                disabled={Boolean(videoInfo?.isPlaylist)}
+                onClick={handleToggleClip}
+              >
+                {clipEnabled ? "Range on" : "Range off"}
+              </Button>
             </div>
 
-            <div className="mt-4 grid gap-4 md:grid-cols-[220px_minmax(0,1fr)] md:items-end">
-              <Input
-                as="select"
-                label="Fragment count"
-                value={String(concurrentFragments)}
-                onChange={(event) => setConcurrentFragments(Number(event.target.value))}
-              >
-                {CONCURRENT_FRAGMENT_OPTIONS.map((item) => (
-                  <option key={item} value={item}>
-                    {item === 1 ? "1 fragment (Standard)" : `${item} fragments`}
-                  </option>
-                ))}
-              </Input>
-              <p className="text-sm text-app-muted">{accelerationStatusText}</p>
+            {clipEnabled && !videoInfo?.isPlaylist && (
+              <div className="mt-4">
+                <ClipStudio
+                  durationSeconds={videoInfo?.duration || 0}
+                  startValue={clipStart}
+                  endValue={clipEnd}
+                  onStartChange={setClipStart}
+                  onEndChange={setClipEnd}
+                  disabled={!videoInfo?.duration}
+                />
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  <Input
+                    label="Start time"
+                    value={clipStart}
+                    onChange={(event) => setClipStart(event.target.value)}
+                    placeholder="00:00:00"
+                  />
+                  <Input
+                    label="End time"
+                    value={clipEnd}
+                    onChange={(event) => setClipEnd(event.target.value)}
+                    placeholder={videoInfo?.duration ? formatSecondsToClock(videoInfo.duration) : "00:30"}
+                  />
+                </div>
+                {!clipRangeState.valid ? (
+                  <p className="mt-3 text-sm text-app-dangerText">{clipRangeState.error}</p>
+                ) : clipReady ? (
+                  <p className="mt-3 text-sm font-medium text-app-accent">
+                    Clip: {clipRangeState.normalizedStart} to {clipRangeState.normalizedEnd}
+                  </p>
+                ) : null}
+              </div>
+            )}
+
+            <Separator className="my-5" />
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-app-text">Turbo acceleration</p>
+                <p className="mt-1 text-sm text-app-muted">
+                  {turboEnabled
+                    ? "Requests several fragments at once on compatible streams."
+                    : "Standard single-fragment download."}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex rounded-xl border border-app-border bg-app-cardMuted p-1">
+                  <button
+                    type="button"
+                    className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                      !turboEnabled ? "bg-app-card text-app-text shadow-sm" : "text-app-muted hover:text-app-text"
+                    }`}
+                    aria-pressed={!turboEnabled}
+                    onClick={() => setConcurrentFragments(1)}
+                  >
+                    Off
+                  </button>
+                  <button
+                    type="button"
+                    className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                      turboEnabled ? "bg-app-accent text-white shadow-sm" : "text-app-muted hover:text-app-text"
+                    }`}
+                    aria-pressed={turboEnabled}
+                    onClick={() => setConcurrentFragments((prev) => (prev > 1 ? prev : 8))}
+                  >
+                    On
+                  </button>
+                </div>
+                <select
+                  className="h-9 rounded-xl border border-app-border bg-app-card px-2 text-xs font-medium text-app-text outline-none focus:border-app-accent/45 focus:ring-2 focus:ring-app-accent/12 disabled:opacity-50"
+                  value={String(concurrentFragments)}
+                  disabled={!turboEnabled}
+                  onChange={(event) => setConcurrentFragments(Number(event.target.value))}
+                  aria-label="Fragment count"
+                >
+                  {CONCURRENT_FRAGMENT_OPTIONS.filter((item) => item > 1).map((item) => (
+                    <option key={item} value={item}>
+                      {item} fragments
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </Card>
         </div>
       </ScrollArea>
 
-      <div className="grid min-h-0 gap-4">
+      <aside className="flex w-full flex-col gap-4 xl:w-[360px] xl:shrink-0">
         <Card className="p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-app-muted">Destination</p>
-          <h3 className="mt-2 font-display text-lg font-semibold text-app-text">Output folder</h3>
-          <div className="mt-4 flex flex-col gap-3">
-            <Input value={downloadFolder} readOnly placeholder="Choose a download folder..." />
-            <Button variant="secondary" onClick={onChooseFolder}>
-              Choose folder
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display text-base font-semibold text-app-text">Destination</h3>
+              <p className="mt-1 text-sm text-app-muted">Where the finished file lands.</p>
+            </div>
+            <Button size="sm" variant="secondary" onClick={onChooseFolder}>
+              <Icon name="folder" className="h-4 w-4" />
+              Browse
             </Button>
           </div>
-          <Button
-            className="mt-5 w-full"
-            size="lg"
-            onClick={onQueueDownload}
-            disabled={!url.trim() || !downloadFolder || (clipEnabled && !clipRangeState.valid)}
+
+          <div
+            className="mt-4 truncate rounded-xl border border-app-border bg-app-cardMuted px-3 py-2.5 text-sm text-app-text"
+            title={downloadFolder || ""}
           >
+            {downloadFolder || <span className="text-app-muted">No folder selected</span>}
+          </div>
+
+          <div className="mt-4 space-y-1.5 border-t border-app-border pt-4 text-xs text-app-muted">
+            <OptionSummaryRow label="Format" value={mode === "audio" ? "MP3 audio" : `MP4 video · ${quality}`} />
+            <OptionSummaryRow label="Turbo" value={turboEnabled ? `${concurrentFragments} fragments` : "Off"} />
+            <OptionSummaryRow label="Items" value={itemCountLabel} />
+            {clipReady && (
+              <OptionSummaryRow
+                label="Clip"
+                value={`${clipRangeState.normalizedStart} – ${clipRangeState.normalizedEnd}`}
+              />
+            )}
+          </div>
+
+          {errorMessage && (
+            <div className="mt-4 flex gap-2 rounded-xl border border-app-dangerBorder bg-app-dangerBg px-3 py-2.5 text-xs text-app-dangerText">
+              <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
+              <span className="break-words">{errorMessage}</span>
+            </div>
+          )}
+
+          <Button className="mt-4 w-full" size="lg" onClick={onQueueDownload} disabled={!canQueue}>
+            <Icon name="download" className="h-4 w-4" />
             Add to queue
           </Button>
-        </Card>
-
-        <Card className="p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-app-muted">Maintenance</p>
-          <h3 className="mt-2 font-display text-lg font-semibold text-app-text">yt-dlp</h3>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Badge variant="muted">Current {ytDlpState.currentVersion || "--"}</Badge>
-            <Badge variant={ytDlpState.updateAvailable ? "warning" : "success"}>
-              Latest {ytDlpState.latestVersion || "--"}
-            </Badge>
-          </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={onCheckYtDlpUpdate} disabled={ytDlpState.checking}>
-              {ytDlpState.checking ? "Checking..." : "Check updates"}
-            </Button>
-            <Button variant="secondary" onClick={onRunYtDlpUpdate} disabled={ytDlpState.updating}>
-              {ytDlpState.updating ? "Updating..." : "One-click update"}
-            </Button>
-          </div>
-          {ytDlpState.output && (
-            <pre className="mt-4 max-h-40 overflow-auto rounded-2xl border border-app-border bg-app-bg p-3 text-xs text-app-muted">
-              {ytDlpState.output}
-            </pre>
+          {!canQueue && (
+            <p className="mt-2 text-center text-[11px] text-app-muted">
+              {!url.trim()
+                ? "Paste a link to continue"
+                : !downloadFolder
+                  ? "Choose an output folder"
+                  : "Fix the clip range to continue"}
+            </p>
           )}
         </Card>
 
-        {errorMessage && (
-          <div className="rounded-2xl border border-app-dangerBorder bg-app-dangerBg px-4 py-3 text-sm text-app-dangerText">
-            {errorMessage}
+        <Card className="p-4">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-app-border bg-app-cardMuted text-app-accent">
+              <Icon name="layers" className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 text-xs leading-5 text-app-muted">
+              <p className="font-semibold text-app-text">Works with any yt-dlp site</p>
+              <p className="mt-1">
+                YouTube, Vimeo, SoundCloud and thousands more. Update yt-dlp from Settings when a site changes shape.
+              </p>
+            </div>
           </div>
-        )}
-      </div>
+        </Card>
+      </aside>
     </div>
   );
 }

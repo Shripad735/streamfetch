@@ -130,7 +130,11 @@ function QueueView({
           </div>
         </Card>
 
-        <LogPanel title={selectedJob ? `Logs | ${selectedJob.title}` : "Logs"} lines={selectedJob?.logs || []} />
+        <LogPanel
+          title={selectedJob ? `Logs | ${selectedJob.title}` : "Logs"}
+          lines={selectedJob?.logs || []}
+          suggestedFileName={`${(selectedJob?.title || "streamfetch").slice(0, 60)}.log`}
+        />
       </div>
     </div>
   );

@@ -2147,6 +2147,61 @@ ipcMain.handle("app:open-external", async (_event, url) => {
   await shell.openExternal(normalizedUrl);
   return { success: true };
 });
+
+ipcMain.handle("app:export-text", async (_event, payload) => {
+  const content = String(payload?.content || "");
+  const rawName = String(payload?.suggestedName || "streamfetch-log.txt");
+  const safeName = path.basename(rawName).replace(/[<>:"/\\|?*]+/g, "-").slice(0, 120) || "streamfetch-log.txt";
+
+  const result = await dialog.showSaveDialog(mainWindow, {
+    defaultPath: path.join(app.getPath("downloads"), safeName),
+    filters: [
+      { name: "Text files", extensions: ["txt", "log"] },
+      { name: "All files", extensions: ["*"] }
+    ]
+  });
+
+  if (result.canceled || !result.filePath) {
+    return { success: false, canceled: true };
+  }
+
+  try {
+    fs.writeFileSync(result.filePath, content, "utf8");
+    return { success: true, filePath: result.filePath };
+  } catch (error) {
+    return { success: false, message: error.message || "Could not write the log file." };
+  }
+});
+
+ipcMain.handle("app:open-path", async (_event, target) => {
+  const candidate = String(target || "").trim();
+  if (!candidate || !fs.existsSync(candidate)) {
+    return { success: false, message: "That file is no longer on disk." };
+  }
+
+  const errorMessage = await shell.openPath(candidate);
+  return errorMessage ? { success: false, message: errorMessage } : { success: true };
+});
+
+ipcMain.handle("app:show-in-folder", async (_event, target) => {
+  const candidate = String(target || "").trim();
+  if (!candidate) {
+    return { success: false, message: "No file to show." };
+  }
+
+  if (fs.existsSync(candidate)) {
+    shell.showItemInFolder(candidate);
+    return { success: true };
+  }
+
+  if (fs.existsSync(path.dirname(candidate))) {
+    await shell.openPath(path.dirname(candidate));
+    return { success: true };
+  }
+
+  return { success: false, message: "That folder is no longer on disk." };
+});
+
 ipcMain.handle("app:check-update", async () => {
   const currentVersion = String(app.getVersion() || "").trim();
   const latest = await fetchLatestAppRelease();

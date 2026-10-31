@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   readClipboardText: () => ipcRenderer.invoke("clipboard:read-text"),
   openPath: (target) => ipcRenderer.invoke("app:open-path", target),
   showInFolder: (target) => ipcRenderer.invoke("app:show-in-folder", target),
+  exportText: (payload) => ipcRenderer.invoke("app:export-text", payload),
   downloadVideo: (payload) => ipcRenderer.invoke("video:start-download", payload),
   pauseDownload: (jobId) => ipcRenderer.invoke("video:pause-download", jobId),
   resumeDownload: (jobId) => ipcRenderer.invoke("video:resume-download", jobId),

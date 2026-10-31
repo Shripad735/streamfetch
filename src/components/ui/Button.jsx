@@ -13,7 +13,7 @@ const SIZE_CLASSES = {
   lg: "h-11 rounded-xl px-5 text-sm font-semibold"
 };
 
-function Button({ type = "button", variant = "secondary", size = "md", className, children, ...props }) {
+function Button({ type = "button", variant = "primary", size = "md", className, children, ...props }) {
   return (
     <button
       type={type}

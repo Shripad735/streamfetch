@@ -81,7 +81,7 @@ function AppShell({
                   onClick={() => setCurrentView(item.id)}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150",
+                    "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30",
                     isActive
                       ? "bg-app-card text-app-text shadow-card"
                       : "text-app-muted hover:bg-app-cardMuted hover:text-app-text"
@@ -218,7 +218,7 @@ function AppShell({
                   onClick={() => setCurrentView(item.id)}
                   aria-current={currentView === item.id ? "page" : undefined}
                   className={cn(
-                    "shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors duration-150",
+                    "shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30",
                     currentView === item.id
                       ? "border-app-accent/30 bg-app-card text-app-text"
                       : "border-app-border bg-app-bg text-app-muted"

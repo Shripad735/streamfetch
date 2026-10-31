@@ -26,7 +26,11 @@ export function useToastCenter() {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setToasts((prev) => prev.filter((toast) => toast.expiresAt === null || toast.expiresAt > Date.now()));
+      setToasts((prev) => {
+        if (prev.length === 0) return prev;
+        const now = Date.now();
+        return prev.filter((toast) => toast.expiresAt === null || toast.expiresAt > now);
+      });
     }, 500);
     return () => clearInterval(timer);
   }, []);

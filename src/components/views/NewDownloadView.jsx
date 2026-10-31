@@ -1,6 +1,8 @@
+import { useState } from "react";
 import ClipStudio from "../ClipStudio";
 import VideoInfoCard from "../VideoInfoCard";
 import VideoInfoSkeleton from "../VideoInfoSkeleton";
+import FormatPickerDialog from "../dialogs/FormatPickerDialog";
 import Card from "../ui/Card";
 import Button from "../ui/Button";
 import Badge from "../ui/Badge";
@@ -9,7 +11,6 @@ import Input from "../ui/Input";
 import ScrollArea from "../ui/ScrollArea";
 import Separator from "../ui/Separator";
 import Switch from "../ui/Switch";
-import { formatFormatOption } from "../../lib/app-formatters";
 import { CONCURRENT_FRAGMENT_OPTIONS, QUALITY_OPTIONS } from "../../lib/app-constants";
 import { formatSecondsToClock } from "../../lib/time";
 
@@ -40,7 +41,9 @@ function NewDownloadView({
   setQuality,
   selectedFormatId,
   setSelectedFormatId,
-  muxedFormats,
+  formats,
+  selectedFormatLabel,
+  hasFfmpeg,
   clipEnabled,
   setClipEnabled,
   clipStart,
@@ -57,6 +60,7 @@ function NewDownloadView({
   activeCookieBrowser,
   activeCookiesFile
 }) {
+  const [formatPickerOpen, setFormatPickerOpen] = useState(false);
   const turboEnabled = concurrentFragments > 1;
   const trimmedUrl = url.trim();
   const urlLooksValid = !trimmedUrl || /^https?:\/\//i.test(trimmedUrl);
@@ -203,7 +207,7 @@ function NewDownloadView({
                 as="select"
                 value={quality}
                 onChange={(event) => setQuality(event.target.value)}
-                disabled={mode === "audio"}
+                disabled={mode === "audio" || selectedFormatId !== "auto"}
                 label="Quality"
               >
                 {QUALITY_OPTIONS.map((item) => (
@@ -213,21 +217,26 @@ function NewDownloadView({
                 ))}
               </Input>
 
-              <Input
-                as="select"
-                value={selectedFormatId}
-                onChange={(event) => setSelectedFormatId(event.target.value)}
-                disabled={mode === "audio"}
-                label="Advanced format"
-              >
-                <option value="auto">Auto (Smart)</option>
-                {muxedFormats.map((item) => (
-                  <option key={item.formatId} value={item.formatId}>
-                    {formatFormatOption(item)}
-                  </option>
-                ))}
-              </Input>
+              <div className="flex flex-col gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-app-muted">Format</span>
+                <Button
+                  variant="secondary"
+                  className="h-10 justify-between px-3.5 text-left font-normal"
+                  onClick={() => setFormatPickerOpen(true)}
+                  disabled={!formats.length}
+                  title={selectedFormatId === "auto" ? "Pick a specific format or stream" : selectedFormatId}
+                >
+                  <span className="truncate text-[13px]">{selectedFormatLabel}</span>
+                  <Icon name="chevronDown" className="h-4 w-4 shrink-0 opacity-60" />
+                </Button>
+              </div>
             </div>
+
+            {selectedFormatId !== "auto" && (
+              <p className="mt-2 text-[11px] text-app-muted">
+                A specific format is selected, so the quality cap is ignored. Pick Automatic to use it again.
+              </p>
+            )}
 
             <Separator className="my-5" />
 
@@ -358,7 +367,18 @@ function NewDownloadView({
           </div>
 
           <div className="mt-4 space-y-1.5 border-t border-app-border pt-4 text-xs text-app-muted">
-            <OptionSummaryRow label="Format" value={mode === "audio" ? "MP3 audio" : `MP4 video · ${quality}`} />
+            <OptionSummaryRow
+              label="Format"
+              value={
+                mode === "audio"
+                  ? selectedFormatId === "auto"
+                    ? "MP3 audio"
+                    : selectedFormatLabel
+                  : selectedFormatId === "auto"
+                    ? `MP4 video · ${quality}`
+                    : selectedFormatLabel
+              }
+            />
             <OptionSummaryRow label="Turbo" value={turboEnabled ? `${concurrentFragments} fragments` : "Off"} />
             <OptionSummaryRow label="Items" value={itemCountLabel} />
             {clipReady && (
@@ -407,6 +427,16 @@ function NewDownloadView({
           </div>
         </Card>
       </aside>
+
+      <FormatPickerDialog
+        open={formatPickerOpen}
+        mode={mode}
+        formats={formats}
+        hasFfmpeg={hasFfmpeg}
+        selectedFormatId={selectedFormatId}
+        onSelect={setSelectedFormatId}
+        onClose={() => setFormatPickerOpen(false)}
+      />
     </div>
   );
 }

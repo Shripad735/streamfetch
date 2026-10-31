@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   chooseDownloadFolder: () => ipcRenderer.invoke("dialog:select-folder"),
   chooseCookiesFile: () => ipcRenderer.invoke("dialog:select-cookies-file"),
   readClipboardText: () => ipcRenderer.invoke("clipboard:read-text"),
+  getCapabilities: () => ipcRenderer.invoke("app:get-capabilities"),
   openPath: (target) => ipcRenderer.invoke("app:open-path", target),
   showInFolder: (target) => ipcRenderer.invoke("app:show-in-folder", target),
   exportText: (payload) => ipcRenderer.invoke("app:export-text", payload),

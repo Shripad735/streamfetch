@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { COOKIE_BROWSER_OPTIONS, NO_FORMATS_ERROR_MESSAGE } from "../lib/app-constants";
 import { formatSecondsToClock, parseTimeInputToSeconds } from "../lib/time";
-import { getBrowserLabel, getFileName } from "../lib/app-formatters";
+import {
+  formatBytesShort,
+  formatResolutionLabel,
+  getBrowserLabel,
+  getFileName
+} from "../lib/app-formatters";
 
 export function useDownloadWorkspace({
   hasElectron,
@@ -42,6 +47,27 @@ export function useDownloadWorkspace({
   const [concurrentFragments, setConcurrentFragments] = useState(1);
   const [downloadFolder, setDownloadFolder] = useState("");
   const [workspaceHydrated, setWorkspaceHydrated] = useState(false);
+  const [capabilities, setCapabilities] = useState({ ffmpeg: false, platform: "" });
+
+  useEffect(() => {
+    if (!hasElectron || !window.electronAPI?.getCapabilities) return undefined;
+
+    let disposed = false;
+    window.electronAPI
+      .getCapabilities()
+      .then((payload) => {
+        if (disposed) return;
+        setCapabilities({ ffmpeg: Boolean(payload?.ffmpeg), platform: payload?.platform || "" });
+      })
+      .catch(() => {
+        if (disposed) return;
+        setCapabilities({ ffmpeg: false, platform: "" });
+      });
+
+    return () => {
+      disposed = true;
+    };
+  }, [hasElectron]);
 
   useEffect(() => {
     if (!preferencesLoaded || workspaceHydrated) return;
@@ -52,24 +78,29 @@ export function useDownloadWorkspace({
     setWorkspaceHydrated(true);
   }, [preferences, preferencesLoaded, workspaceHydrated]);
 
-  const muxedFormats = useMemo(() => {
-    if (!videoInfo?.formats || mode !== "video") return [];
-    const seen = new Set();
-    return videoInfo.formats
-      .filter((item) => item.hasVideo && item.hasAudio)
-      .sort((a, b) => {
-        const aHeight = Number(a.height || 0);
-        const bHeight = Number(b.height || 0);
-        if (aHeight !== bHeight) return bHeight - aHeight;
-        return Number(b.tbr || 0) - Number(a.tbr || 0);
-      })
-      .filter((item) => {
-        if (!item.formatId || seen.has(item.formatId)) return false;
-        seen.add(item.formatId);
-        return true;
-      })
-      .slice(0, 40);
-  }, [mode, videoInfo]);
+  const formats = useMemo(() => (Array.isArray(videoInfo?.formats) ? videoInfo.formats : []), [videoInfo]);
+
+  useEffect(() => {
+    setSelectedFormatId("auto");
+  }, [mode]);
+
+  const selectedFormatLabel = useMemo(() => {
+    if (!selectedFormatId || selectedFormatId === "auto") {
+      return "Automatic (best available)";
+    }
+
+    const [baseId, extra] = String(selectedFormatId).split("+");
+    const match = formats.find((item) => item.formatId === baseId);
+    if (!match) {
+      return `Format ${selectedFormatId}`;
+    }
+
+    const resolution = formatResolutionLabel(match);
+    const fps = match.fps ? ` ${match.fps}fps` : "";
+    const merge = extra ? " + best audio" : "";
+    const size = formatBytesShort(match.sizeBytes);
+    return `${resolution}${fps}${merge}${size ? ` · ${size}` : ""}`;
+  }, [formats, selectedFormatId]);
 
   const clipRangeState = useMemo(() => {
     if (!clipEnabled) {
@@ -478,7 +509,9 @@ export function useDownloadWorkspace({
     setConcurrentFragments,
     downloadFolder,
     setDownloadFolder,
-    muxedFormats,
+    formats,
+    selectedFormatLabel,
+    hasFfmpeg: Boolean(capabilities.ffmpeg),
     clipRangeState,
     openCookiePromptForDownload,
     fetchInfoForUrl,

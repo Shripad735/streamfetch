@@ -15,6 +15,34 @@ export function formatFormatOption(format) {
   return `${format.formatId} | ${res}${fps}${bitrate}${ext}`;
 }
 
+export function formatBytesShort(bytes) {
+  const value = Number(bytes || 0);
+  if (!value || Number.isNaN(value) || value <= 0) return "";
+  if (value >= 1024 ** 3) return `${(value / 1024 ** 3).toFixed(1)} GB`;
+  if (value >= 1024 ** 2) return `${Math.round(value / 1024 ** 2)} MB`;
+  if (value >= 1024) return `${Math.round(value / 1024)} KB`;
+  return `${value} B`;
+}
+
+export function formatCodecLabel(format) {
+  const video = String(format?.vcodec || "").split(".")[0];
+  const audio = String(format?.acodec || "").split(".")[0];
+  const parts = [];
+  if (video && video !== "none") parts.push(video.toUpperCase());
+  if (audio && audio !== "none") parts.push(audio.toUpperCase());
+  return parts.join(" + ") || "Unknown codec";
+}
+
+export function formatResolutionLabel(format) {
+  if (format?.height) {
+    return `${format.height}p`;
+  }
+  if (format?.resolution && format.resolution !== "audio only") {
+    return format.resolution;
+  }
+  return format?.hasVideo ? "Video" : "Audio";
+}
+
 export function statusLabel(status) {
   switch (status) {
     case "downloading":

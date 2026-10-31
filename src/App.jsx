@@ -391,7 +391,9 @@ function App() {
             setQuality={workspace.setQuality}
             selectedFormatId={workspace.selectedFormatId}
             setSelectedFormatId={workspace.setSelectedFormatId}
-            muxedFormats={workspace.muxedFormats}
+            formats={workspace.formats}
+            selectedFormatLabel={workspace.selectedFormatLabel}
+            hasFfmpeg={workspace.hasFfmpeg}
             clipEnabled={workspace.clipEnabled}
             setClipEnabled={workspace.setClipEnabled}
             clipStart={workspace.clipStart}

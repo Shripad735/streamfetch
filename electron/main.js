@@ -270,6 +270,19 @@ function getFfmpegPath() {
   return "";
 }
 
+let capabilitiesCache = null;
+
+function getCapabilities() {
+  if (!capabilitiesCache) {
+    capabilitiesCache = {
+      ffmpeg: Boolean(getFfmpegPath()),
+      platform: process.platform
+    };
+  }
+
+  return capabilitiesCache;
+}
+
 function isValidHttpUrl(value) {
   try {
     const parsed = new URL(value);
@@ -1220,7 +1233,17 @@ function buildVideoStrategies(job, ffmpegPath) {
 }
 
 function buildAudioStrategies(job) {
-  return expandStrategiesForSource(job, [
+  const strategies = [];
+
+  if (job.selectedFormatId && job.selectedFormatId !== "auto") {
+    strategies.push({
+      name: `Selected audio format ${job.selectedFormatId}`,
+      format: job.selectedFormatId,
+      extractMp3: true
+    });
+  }
+
+  strategies.push(
     {
       name: "Best audio as MP3",
       format: "bestaudio/best",
@@ -1231,7 +1254,9 @@ function buildAudioStrategies(job) {
       format: "bestaudio/best",
       extractMp3: false
     }
-  ]);
+  );
+
+  return expandStrategiesForSource(job, strategies);
 }
 
 function buildDownloadArgs({ job, strategy, ffmpegPath, effectiveRateLimit }) {
@@ -2006,13 +2031,20 @@ function buildMetadataFormats(entry) {
     ext: item.ext || "",
     resolution: item.resolution || (item.height ? `${item.height}p` : "Unknown"),
     height: item.height || null,
+    width: item.width || null,
     fps: item.fps || null,
     vcodec: item.vcodec || "",
     acodec: item.acodec || "",
-    hasVideo: item.vcodec && item.vcodec !== "none",
-    hasAudio: item.acodec && item.acodec !== "none",
+    hasVideo: Boolean(item.vcodec && item.vcodec !== "none"),
+    hasAudio: Boolean(item.acodec && item.acodec !== "none"),
     tbr: item.tbr || null,
-    formatNote: item.format_note || ""
+    vbr: item.vbr || null,
+    abr: item.abr || null,
+    asr: item.asr || null,
+    audioChannels: item.audio_channels || null,
+    dynamicRange: item.dynamic_range || "",
+    formatNote: item.format_note || "",
+    sizeBytes: item.filesize || item.filesize_approx || null
   }));
 }
 
@@ -2304,6 +2336,8 @@ ipcMain.handle("dialog:select-folder", async () => {
 });
 
 ipcMain.handle("clipboard:read-text", () => String(clipboard.readText() || ""));
+
+ipcMain.handle("app:get-capabilities", async () => getCapabilities());
 
 ipcMain.handle("dialog:select-cookies-file", async () => {
   const result = await dialog.showOpenDialog(mainWindow, {

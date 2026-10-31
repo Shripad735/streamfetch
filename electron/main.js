@@ -45,7 +45,9 @@ const QUALITY_HEIGHT = {
   "144p": 144
 };
 const MAX_LOG_LINES = 320;
+const MAX_PERSISTED_LOG_LINES = 60;
 const MAX_HISTORY_JOBS = 220;
+const PERSIST_DEBOUNCE_MS = 500;
 const JOB_STATUS = {
   QUEUED: "queued",
   DOWNLOADING: "downloading",
@@ -239,7 +241,7 @@ function winManagedYtDlpPath() {
   return managedPath;
 }
 
-function ensureManagedYtDlpPath() {
+function resolveManagedYtDlpPath() {
   if (process.platform === "win32") {
     return winManagedYtDlpPath();
   }
@@ -251,7 +253,17 @@ function ensureManagedYtDlpPath() {
   throw new Error(`Unsupported platform: ${process.platform}`);
 }
 
-function getFfmpegPath() {
+let cachedYtDlpPath = "";
+
+function ensureManagedYtDlpPath() {
+  if (!cachedYtDlpPath) {
+    cachedYtDlpPath = resolveManagedYtDlpPath();
+  }
+
+  return cachedYtDlpPath;
+}
+
+function resolveFfmpegPath() {
   if (process.platform === "win32") {
     const managed = path.join(app.getPath("userData"), "bin", "ffmpeg.exe");
     if (isUsableFfmpegBinary(managed)) {
@@ -286,6 +298,16 @@ function getFfmpegPath() {
   }
 
   return "";
+}
+
+let cachedFfmpegPath = null;
+
+function getFfmpegPath() {
+  if (cachedFfmpegPath === null) {
+    cachedFfmpegPath = resolveFfmpegPath();
+  }
+
+  return cachedFfmpegPath;
 }
 
 let capabilitiesCache = null;
@@ -717,7 +739,7 @@ function schedulePersist() {
   persistTimer = setTimeout(() => {
     persistTimer = null;
     persistState();
-  }, 350);
+  }, PERSIST_DEBOUNCE_MS);
 }
 
 function getSettingsPayload() {
@@ -835,7 +857,7 @@ function persistState() {
       queue: [...queuedJobIds],
       jobs: getSortedJobs().slice(0, MAX_HISTORY_JOBS).map((job) => ({
         ...job,
-        logs: Array.isArray(job.logs) ? job.logs.slice(-MAX_LOG_LINES) : []
+        logs: Array.isArray(job.logs) ? job.logs.slice(-MAX_PERSISTED_LOG_LINES) : []
       })),
       savedAt: new Date().toISOString()
     };

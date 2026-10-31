@@ -8,7 +8,7 @@ Cross-platform desktop downloader for YouTube and other platforms, built with El
 
 ![StreamFetch Main Dashboard](Images/Dashboard-01.png)
 
-Main dashboard for pasting a link, fetching metadata, selecting clip range, enabling Turbo download, adding items to queue, and using the built-in `yt-dlp` updater.
+Main dashboard for pasting a link, fetching metadata, picking a format, selecting a clip range, enabling Turbo download, and adding items to the queue.
 
 ### Queue Overview & Logs
 
@@ -20,29 +20,45 @@ Active queue workspace with download overview, per-job status, and inline logs f
 
 ![StreamFetch History Dashboard](Images/Dashboard-03.png)
 
-History dashboard for browsing past downloads, completed items, failed jobs, and archived activity.
+History dashboard for browsing past downloads with day grouping, status filters and inline details.
 
 ### Defaults & Updates Settings
 
 ![StreamFetch Settings Dashboard](Images/Dashboard-04.png)
 
-Settings workspace for saving defaults, managing clipboard watcher preferences, and checking app/update status.
+Settings workspace for saving defaults, checking system status, and managing app and `yt-dlp` updates.
 
 ## Highlights
 
 - Notion-like desktop workspace with dedicated `New Download`, `Active Queue`, `History`, and `Settings` views
-- Queue-based downloads with per-item progress and logs
+- Queue-based downloads with per-item progress, transfer size and logs
+- Format picker listing every stream with resolution, FPS, codec and estimated size
+- Open the finished file's folder straight from the queue or history
 - Pause, resume, cancel, and retry controls
-- Optional clip-range downloads with structured Clip Studio controls
+- Optional clip-range downloads with a two-handle range control
 - Smart fallback strategy for format/download failures
-- Built-in `yt-dlp` updater
+- Built-in `yt-dlp` updater with progress feedback while metadata loads
 - In-app app-update notification (checks GitHub latest release)
 - Conditional auth handling for age/bot-restricted content
 - Clear centered popup when no downloadable formats are available
+- Light and dark themes that follow the app, not the OS flash
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Enter` | Inspect the URL in the address field |
+| `Ctrl` + `Enter` | Add the current setup to the queue |
+| `Ctrl` + `1` … `4` | Jump between New Download, Active Queue, History and Settings |
+| `Ctrl` + `F` | Search history |
+| `Ctrl` + `L` | Focus the URL field |
+| `Esc` | Close the open dialog |
+
+Dropping a link anywhere on the window starts a metadata fetch, and the Paste button reads the clipboard through the main process.
 
 ## Restricted/Age Content Handling
 
-StreamFetch now handles restricted content in a guided flow:
+StreamFetch handles restricted content in a guided flow:
 
 1. Try normal fetch/download first.
 2. If authentication is required, a popup appears (browser cookies).
@@ -52,14 +68,20 @@ StreamFetch now handles restricted content in a guided flow:
 
 ## Features
 
-- Single video and playlist support
+- Single video and playlist support (a playlist URL queues every item)
 - Structured workspace shell with sidebar navigation and saved defaults
-- Advanced format picker from extracted format IDs
+- Format picker for video+audio, video-only (merged with the best audio track) and audio-only streams
 - Clip-range download for single videos (`ss`, `mm:ss`, `hh:mm:ss`)
-- Playlist range controls (`start`, `end`, include, exclude`)
-- Global + per-download speed limits (`500K`, `2M`, `1.5M`)
-- Download history, runtime logs, and active queue overview
+- Global speed limit (`500K`, `2M`, `1.5M`)
+- Download history with day grouping, status filters, search and inline logs
+- Runtime logs with progress-line filtering, copy and export
 - Frameless desktop UI with custom window controls
+- Single-instance guard so two windows never share one download queue
+
+## Requirements
+
+- `yt-dlp` is required and is bundled with every release build.
+- `ffmpeg` is strongly recommended and also bundled. Without it StreamFetch cannot merge separate video and audio streams, so quality falls back to single-file formats and clip-range downloads are disabled. Settings → System status reports whether FFmpeg was detected.
 
 ## Tech Stack
 
@@ -133,8 +155,8 @@ npm run build:linux
 You can download only a specific part of a single video:
 
 1. Fetch video metadata.
-2. In `Download Options`, enable `Clip Range`.
-3. Enter `Start Time` and `End Time` using `ss`, `mm:ss`, or `hh:mm:ss`.
+2. Turn `Clip range` on inside `Download options`.
+3. Drag the range handles, or type `Start time` and `End time` using `ss`, `mm:ss`, or `hh:mm:ss`.
 4. Queue the job.
 
 Notes:
@@ -143,7 +165,7 @@ Notes:
 
 ## Release Workflow
 
-- GitHub workflow runs on `v*` tags (for example `v1.2.0`).
+- GitHub workflow runs on `v*` tags (for example `v1.4.0`).
 - Workflow validates that tag version (`vX.Y.Z`) matches `package.json` version.
 - Tagged releases build artifacts for Windows, Linux, and macOS.
 - macOS build is configured as non-blocking in CI (to avoid blocking release when mac runners are unavailable).
@@ -162,6 +184,9 @@ Use these commit prefixes to classify notes:
 - `contextIsolation: true`
 - Strict preload bridge for allowed IPC channels only
 - Download execution uses validated `spawn` arguments
+- Renderer navigation and `window.open` are blocked and delegated to the system browser
+- Content-Security-Policy set on the app shell
+- Local file access limited to the paths the user picks
 
 ## Required Local Binaries
 

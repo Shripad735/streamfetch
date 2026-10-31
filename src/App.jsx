@@ -125,6 +125,91 @@ function App() {
     closeNoFormatsPrompt
   });
 
+  const fetchInfoForUrl = workspace.fetchInfoForUrl;
+
+  const pasteFromClipboard = useCallback(async () => {
+    if (!hasElectron || !window.electronAPI?.readClipboardText) return;
+
+    try {
+      const text = String((await window.electronAPI.readClipboardText()) || "").trim();
+      if (!text) {
+        pushToast({ type: "warn", title: "Clipboard is empty", message: "Copy a video link first." });
+        return;
+      }
+      setCurrentView("new-download");
+      await fetchInfoForUrl(text);
+    } catch (error) {
+      pushToast({
+        type: "error",
+        title: "Paste failed",
+        message: error.message || "Could not read the clipboard."
+      });
+    }
+  }, [fetchInfoForUrl, hasElectron, pushToast]);
+
+  useEffect(() => {
+    if (!hasElectron) return undefined;
+
+    const handleKeyDown = (event) => {
+      const withModifier = event.ctrlKey || event.metaKey;
+      if (!withModifier || event.altKey) return;
+
+      const viewIndex = ["1", "2", "3", "4"].indexOf(event.key);
+      if (viewIndex >= 0) {
+        event.preventDefault();
+        setCurrentView(VIEW_ITEMS[viewIndex].id);
+        return;
+      }
+
+      if (event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        setCurrentView("history");
+        window.setTimeout(() => document.getElementById("history-search")?.focus(), 60);
+        return;
+      }
+
+      if (event.key.toLowerCase() === "l") {
+        event.preventDefault();
+        setCurrentView("new-download");
+        window.setTimeout(() => document.getElementById("video-url-input")?.focus(), 60);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [hasElectron]);
+
+  useEffect(() => {
+    if (!hasElectron) return undefined;
+
+    const preventDefault = (event) => {
+      event.preventDefault();
+    };
+
+    const handleDrop = (event) => {
+      event.preventDefault();
+      const transfer = event.dataTransfer;
+      if (!transfer) return;
+
+      const raw = transfer.getData("text/uri-list") || transfer.getData("text/plain") || "";
+      const candidate = raw
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .find(Boolean);
+      if (!candidate) return;
+
+      setCurrentView("new-download");
+      void fetchInfoForUrl(candidate);
+    };
+
+    window.addEventListener("dragover", preventDefault);
+    window.addEventListener("drop", handleDrop);
+    return () => {
+      window.removeEventListener("dragover", preventDefault);
+      window.removeEventListener("drop", handleDrop);
+    };
+  }, [fetchInfoForUrl, hasElectron]);
+
   useEffect(() => {
     let disposed = false;
     if (!hasElectron || !window.electronAPI?.checkAppUpdate) return () => {};
@@ -272,6 +357,7 @@ function App() {
             setUrl={workspace.setUrl}
             fetchingInfo={workspace.fetchingInfo}
             onFetchInfo={() => workspace.fetchInfoForUrl(workspace.url)}
+            onPasteFromClipboard={pasteFromClipboard}
             clipboardWatcherEnabled={preferences.clipboardWatcherEnabled}
             onToggleClipboardWatcher={() => updatePreferences({ clipboardWatcherEnabled: !preferences.clipboardWatcherEnabled })}
             videoInfo={workspace.videoInfo}

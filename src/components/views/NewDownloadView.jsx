@@ -30,6 +30,7 @@ function NewDownloadView({
   setUrl,
   fetchingInfo,
   onFetchInfo,
+  onPasteFromClipboard,
   clipboardWatcherEnabled,
   onToggleClipboardWatcher,
   videoInfo,
@@ -57,9 +58,12 @@ function NewDownloadView({
   activeCookiesFile
 }) {
   const turboEnabled = concurrentFragments > 1;
+  const trimmedUrl = url.trim();
+  const urlLooksValid = !trimmedUrl || /^https?:\/\//i.test(trimmedUrl);
   const clipReady =
     clipEnabled && clipRangeState.valid && clipRangeState.normalizedStart && clipRangeState.normalizedEnd;
-  const canQueue = Boolean(url.trim()) && Boolean(downloadFolder) && (!clipEnabled || clipRangeState.valid);
+  const canQueue =
+    Boolean(trimmedUrl) && urlLooksValid && Boolean(downloadFolder) && (!clipEnabled || clipRangeState.valid);
   const itemCountLabel = videoInfo?.isPlaylist ? `${videoInfo.playlistCount || 0} playlist items` : "1 item";
 
   const handleToggleClip = () => {
@@ -108,19 +112,44 @@ function NewDownloadView({
           <Card className="p-5">
             <div className="flex flex-col gap-3 md:flex-row md:items-end">
               <Input
+                id="video-url-input"
                 className="flex-1"
                 label="Video or playlist URL"
                 value={url}
                 onChange={(event) => setUrl(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  if (event.ctrlKey || event.metaKey) {
+                    onQueueDownload();
+                    return;
+                  }
+                  onFetchInfo();
+                }}
                 placeholder="Paste a link from YouTube or any yt-dlp supported site"
                 spellCheck={false}
                 autoComplete="off"
                 autoFocus
               />
-              <Button size="lg" onClick={onFetchInfo} disabled={!url.trim() || fetchingInfo}>
-                {fetchingInfo ? "Fetching..." : "Inspect"}
-              </Button>
+              <div className="flex gap-2">
+                <Button variant="secondary" size="lg" onClick={onPasteFromClipboard} title="Paste from clipboard">
+                  <Icon name="paste" className="h-4 w-4" />
+                  Paste
+                </Button>
+                <Button size="lg" onClick={onFetchInfo} disabled={!url.trim() || fetchingInfo}>
+                  {fetchingInfo ? "Fetching..." : "Inspect"}
+                </Button>
+              </div>
             </div>
+            <p className="mt-2 text-[11px] text-app-muted">
+              Enter to inspect · Ctrl+Enter to queue · drag a link anywhere in the window
+            </p>
+            {!urlLooksValid && (
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-app-dangerText">
+                <Icon name="alert" className="h-3.5 w-3.5" />
+                That does not look like a link. It should start with http:// or https://.
+              </p>
+            )}
 
             <div className="mt-4 flex flex-col gap-2 rounded-xl border border-app-border bg-app-cardMuted px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-2 text-sm text-app-muted">
@@ -353,11 +382,13 @@ function NewDownloadView({
           </Button>
           {!canQueue && (
             <p className="mt-2 text-center text-[11px] text-app-muted">
-              {!url.trim()
+              {!trimmedUrl
                 ? "Paste a link to continue"
-                : !downloadFolder
-                  ? "Choose an output folder"
-                  : "Fix the clip range to continue"}
+                : !urlLooksValid
+                  ? "The link looks invalid"
+                  : !downloadFolder
+                    ? "Choose an output folder"
+                    : "Fix the clip range to continue"}
             </p>
           )}
         </Card>

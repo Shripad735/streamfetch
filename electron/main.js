@@ -2184,6 +2184,8 @@ ipcMain.handle("dialog:select-folder", async () => {
   return result.filePaths[0];
 });
 
+ipcMain.handle("clipboard:read-text", () => String(clipboard.readText() || ""));
+
 ipcMain.handle("dialog:select-cookies-file", async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     properties: ["openFile"],

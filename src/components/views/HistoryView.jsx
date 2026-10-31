@@ -27,6 +27,7 @@ function HistoryView({ historyJobs, historyQuery, setHistoryQuery, onClear, onSe
 
         <div className="mt-5">
           <Input
+            id="history-search"
             label="Search history"
             value={historyQuery}
             onChange={(event) => setHistoryQuery(event.target.value)}

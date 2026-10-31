@@ -251,6 +251,30 @@ function App() {
     [hasElectron]
   );
 
+  const showInFolder = useCallback(
+    async (target) => {
+      if (!hasElectron || !target) return;
+
+      try {
+        const response = await window.electronAPI.showInFolder(target);
+        if (response && response.success === false) {
+          pushToast({
+            type: "error",
+            title: "Could not open the folder",
+            message: response.message || "The file may have been moved or deleted."
+          });
+        }
+      } catch (error) {
+        pushToast({
+          type: "error",
+          title: "Could not open the folder",
+          message: error.message || "The file may have been moved or deleted."
+        });
+      }
+    },
+    [hasElectron, pushToast]
+  );
+
   const checkYtDlpUpdate = useCallback(async () => {
     if (!hasElectron) return;
     setYtDlpState((prev) => ({ ...prev, checking: true, output: "" }));
@@ -396,6 +420,7 @@ function App() {
             onResume={jobsApi.resumeJob}
             onCancel={jobsApi.cancelJob}
             onClearFinished={jobsApi.clearFinished}
+            onOpenFolder={showInFolder}
           />
         )}
         {currentView === "history" && (

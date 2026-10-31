@@ -58,7 +58,15 @@ export function useDownloadJobs({
         }));
       }),
       window.electronAPI.onDownloadComplete((payload) => {
-        patchJob(payload.jobId, (job) => ({ ...job, status: "completed", progress: 100 }));
+        patchJob(payload.jobId, (job) => ({
+          ...job,
+          status: "completed",
+          progress: 100,
+          speed: "",
+          eta: "00:00",
+          phase: "",
+          outputPath: payload.outputPath || job.outputPath || ""
+        }));
       }),
       window.electronAPI.onDownloadError((payload) => {
         patchJob(payload.jobId, (job) => ({ ...job, status: "failed", lastError: payload.message || "" }));

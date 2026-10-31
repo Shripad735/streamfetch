@@ -616,6 +616,28 @@ function parseFfmpegProgress(line) {
   };
 }
 
+function extractOutputPathFromLogLine(line) {
+  const text = String(line || "");
+  if (!text) return "";
+
+  const patterns = [
+    /Merging formats into "([^"]+)"/i,
+    /Fixing MPEG-TS in MP4 container of "([^"]+)"/i,
+    /\[MoveFiles\] Moving file "[^"]*" to "([^"]+)"/i,
+    /Destination: (.+)$/i,
+    /^\[download\] (.+) has already been downloaded/i
+  ];
+
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (match && match[1]) {
+      return match[1].trim();
+    }
+  }
+
+  return "";
+}
+
 function formatEtaClock(totalSeconds) {
   if (!Number.isFinite(totalSeconds) || totalSeconds < 0) {
     return "";
@@ -1310,6 +1332,7 @@ async function startJob(job) {
 
   try {
     runningJobId = job.id;
+    job.outputPath = "";
     setJobStatus(job, JOB_STATUS.DOWNLOADING, "Download started.");
     sendJobsSnapshot();
     schedulePersist();
@@ -1472,6 +1495,11 @@ async function startJob(job) {
       const level = line.startsWith("ERROR") ? "error" : line.includes("WARNING") ? "warn" : "info";
       appendJobLog(job, line, level);
 
+      const outputCandidate = extractOutputPathFromLogLine(line);
+      if (outputCandidate) {
+        job.outputPath = outputCandidate;
+      }
+
       if (job.clipEnabled && job.clipStartSeconds !== null && job.clipEndSeconds !== null) {
         const clipDuration = Math.max(1, Number(job.clipEndSeconds) - Number(job.clipStartSeconds));
         const ffmpegProgress = parseFfmpegProgress(line);
@@ -1573,6 +1601,7 @@ async function startJob(job) {
         sendToRenderer("video:download-complete", {
           jobId: job.id,
           outputFolder: job.outputFolder,
+          outputPath: job.outputPath || "",
           mode: job.mode
         });
         pushToast({

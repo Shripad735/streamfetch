@@ -7,14 +7,6 @@ export function formatDuration(totalSeconds) {
   return `${minutes}m ${seconds}s`;
 }
 
-export function formatFormatOption(format) {
-  const res = format.resolution || (format.height ? `${format.height}p` : "Unknown");
-  const fps = format.fps ? ` ${format.fps}fps` : "";
-  const bitrate = format.tbr ? ` ${Math.round(format.tbr)}kbps` : "";
-  const ext = format.ext ? ` ${format.ext.toUpperCase()}` : "";
-  return `${format.formatId} | ${res}${fps}${bitrate}${ext}`;
-}
-
 export function formatBytesShort(bytes) {
   const value = Number(bytes || 0);
   if (!value || Number.isNaN(value) || value <= 0) return "";

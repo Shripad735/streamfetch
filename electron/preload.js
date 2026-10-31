@@ -27,8 +27,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   resumeDownload: (jobId) => ipcRenderer.invoke("video:resume-download", jobId),
   cancelDownload: (jobId) => ipcRenderer.invoke("video:cancel-download", jobId),
   clearFinished: () => ipcRenderer.invoke("video:clear-finished"),
-  setGlobalSpeedLimit: (value) => ipcRenderer.invoke("settings:set-global-speed-limit", value),
-  setClipboardWatcherEnabled: (enabled) => ipcRenderer.invoke("settings:set-clipboard-watcher-enabled", enabled),
   checkAppUpdate: () => ipcRenderer.invoke("app:check-update"),
   checkYtDlpUpdate: () => ipcRenderer.invoke("ytdlp:check-update"),
   updateYtDlp: () => ipcRenderer.invoke("ytdlp:update"),

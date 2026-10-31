@@ -570,18 +570,6 @@ function applySourceRequestDirectives(args, url, client = "") {
   appendRequestDirectives(args, buildYoutubeRequestDirectives(client));
 }
 
-function extractProbeFormatIds(stdout = "") {
-  return String(stdout || "")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .filter((line) => !line.startsWith("["))
-    .filter((line) => !/^[-]+$/.test(line))
-    .map((line) => line.match(/^(\S+)\s+\S+/))
-    .filter(Boolean)
-    .map((match) => match[1])
-    .filter((id) => id && id.toLowerCase() !== "id");
-}
 
 function normalizeRateLimit(input) {
   const value = String(input || "").trim().toUpperCase().replace(/\s+/g, "");
@@ -1425,7 +1413,6 @@ async function startJob(job) {
 
     const strategy = strategies[job.strategyIndex];
     const effectiveRateLimit = resolveEffectiveRate(globalSpeedLimit, job.perDownloadSpeedLimit);
-    let effectiveStrategy = strategy;
     let args;
 
     activeDownloads.set(job.id, {
@@ -1436,93 +1423,11 @@ async function startJob(job) {
       preflight: true
     });
 
-    // `yt-dlp -F` can return storyboard-only YouTube results even when a direct download still succeeds.
-    const shouldProbeFormats = false;
-    if (shouldProbeFormats && job.mode === "video" && !job.allowPlaylist && isYoutubeUrl(job.url)) {
-      try {
-        appendJobLog(job, "Probing available formats before download.");
-        const probeResult = await probeVideoFormatsWithFallback({
-          url: job.url,
-          cookiesFile: job.cookiesFile,
-          cookieBrowser: job.cookieBrowser,
-          client: strategy.client
-        });
-        const preflightEntry = activeDownloads.get(job.id);
-        if (preflightEntry?.paused) {
-          activeDownloads.delete(job.id);
-          runningJobId = "";
-          setJobStatus(job, JOB_STATUS.PAUSED, "Paused.");
-          sendJobsSnapshot();
-          schedulePersist();
-          startNextQueuedJob();
-          return;
-        }
-        if (preflightEntry?.canceled) {
-          activeDownloads.delete(job.id);
-          runningJobId = "";
-          setJobStatus(job, JOB_STATUS.CANCELED, "Canceled.");
-          sendJobsSnapshot();
-          schedulePersist();
-          startNextQueuedJob();
-          return;
-        }
-
-        if (probeResult.ok && probeResult.client !== strategy.client) {
-          effectiveStrategy = {
-            ...strategy,
-            client: probeResult.client,
-            clientLabel: probeResult.clientLabel,
-            ...buildYoutubeRequestDirectives(probeResult.client)
-          };
-          appendJobLog(job, `Format probe recovered with ${probeResult.clientLabel} client.`, "warn");
-        } else if (probeResult.noFormats) {
-          activeDownloads.delete(job.id);
-          runningJobId = "";
-
-          const hasFallback = job.strategyIndex < strategies.length - 1;
-          if (hasFallback) {
-            job.strategyIndex += 1;
-            job.attempts = Number(job.attempts || 0) + 1;
-            setJobStatus(job, JOB_STATUS.RETRYING, `Retrying with fallback #${job.strategyIndex + 1}.`);
-            queuedJobIds.unshift(job.id);
-            sendJobsSnapshot();
-            schedulePersist();
-            startNextQueuedJob();
-            return;
-          }
-
-          const detail = (probeResult.stderr || probeResult.stdout || "").trim();
-          const finalMessage = detail
-            ? `Unable to extract video formats. This may be due to YouTube restrictions or a client mismatch. Try enabling authentication or retrying.\n\n${detail}`
-            : "Unable to extract video formats. This may be due to YouTube restrictions or a client mismatch. Try enabling authentication or retrying.";
-          setJobStatus(job, JOB_STATUS.FAILED, finalMessage);
-          sendToRenderer("video:download-error", {
-            jobId: job.id,
-            url: job.url,
-            message: finalMessage,
-            reason: "no_formats_available",
-            detail
-          });
-          pushToast({
-            type: "error",
-            title: "Format Extraction Failed",
-            message: `${job.title || "Item"} could not expose downloadable formats.`,
-            jobId: job.id
-          });
-          sendJobsSnapshot();
-          schedulePersist();
-          startNextQueuedJob();
-          return;
-        }
-      } catch (error) {
-        appendJobLog(job, `Format probe skipped: ${error.message}`, "warn");
-      }
-    }
 
     try {
       args = buildDownloadArgs({
         job,
-        strategy: effectiveStrategy,
+        strategy: strategy,
         ffmpegPath,
         effectiveRateLimit
       });
@@ -1542,10 +1447,10 @@ async function startJob(job) {
       return;
     }
 
-    appendJobLog(job, `Strategy: ${effectiveStrategy.name}`);
-    appendJobLog(job, `Using format: ${effectiveStrategy.format}`);
-    if (effectiveStrategy.clientLabel) {
-      appendJobLog(job, `Using client: ${effectiveStrategy.clientLabel}`);
+    appendJobLog(job, `Strategy: ${strategy.name}`);
+    appendJobLog(job, `Using format: ${strategy.format}`);
+    if (strategy.clientLabel) {
+      appendJobLog(job, `Using client: ${strategy.clientLabel}`);
     }
     if (effectiveRateLimit) {
       appendJobLog(job, `Speed limit: ${effectiveRateLimit}/s`);
@@ -2058,18 +1963,6 @@ function buildMetadataArgs({ url, cookiesFile, cookieBrowser, client = "" }) {
   return args;
 }
 
-function buildFormatProbeArgs({ url, cookiesFile, cookieBrowser, client = "" }) {
-  const args = ["-F", "--no-warnings", "--ignore-config", "--no-playlist"];
-  if (cookiesFile) {
-    args.push("--cookies", cookiesFile);
-  } else if (cookieBrowser) {
-    args.push("--cookies-from-browser", cookieBrowser);
-  }
-  applySourceRequestDirectives(args, url, client);
-  args.push(url);
-  return args;
-}
-
 function buildMetadataFormats(entry) {
   return (entry?.formats || []).map((item) => ({
     formatId: item.format_id || "",
@@ -2207,55 +2100,6 @@ async function fetchVideoMetadataWithFallback({ url, cookiesFile, cookieBrowser 
   }
 
   throw new Error(lastError || "Failed to fetch video metadata.");
-}
-
-async function probeVideoFormatsWithFallback({ url, cookiesFile, cookieBrowser, client = "" }) {
-  const youtubeProfiles = buildYoutubeAttemptProfiles({
-    hasAccountCookies: Boolean(cookiesFile || cookieBrowser)
-  });
-  const attempts = isYoutubeUrl(url)
-    ? [
-        { client, label: client || "web" },
-        ...youtubeProfiles.filter((profile) => profile.client !== client)
-      ]
-    : [{ client, label: client || "web" }];
-  let lastResult = {
-    ok: false,
-    clientLabel: attempts[0]?.label || "web",
-    stdout: "",
-    stderr: ""
-  };
-
-  for (let index = 0; index < attempts.length; index += 1) {
-    const attempt = attempts[index];
-    const { code, stdout, stderr } = await runYtDlpCommand(
-      buildFormatProbeArgs({
-        url,
-        cookiesFile,
-        cookieBrowser,
-        client: attempt.client
-      }),
-      { timeoutMs: 180000 }
-    );
-    const formatIds = extractProbeFormatIds(stdout);
-    const hasPlayableFormats = isYoutubeUrl(url)
-      ? formatIds.some((id) => !/^sb\d+$/i.test(id))
-      : formatIds.length > 0;
-    const noFormats = isNoFormatsAvailable(stderr, stdout) || (code === 0 && !hasPlayableFormats);
-    lastResult = {
-      ok: code === 0 && hasPlayableFormats,
-      client: attempt.client,
-      clientLabel: attempt.label,
-      stdout,
-      stderr,
-      noFormats
-    };
-    if (lastResult.ok || !noFormats || index === attempts.length - 1) {
-      return lastResult;
-    }
-  }
-
-  return lastResult;
 }
 
 ipcMain.handle("window:minimize", () => {
@@ -2414,27 +2258,6 @@ ipcMain.handle("settings:update", async (_event, payload) => {
   schedulePersist();
   return {
     success: true,
-    settings
-  };
-});
-
-ipcMain.handle("settings:set-global-speed-limit", async (_event, value) => {
-  const settings = applySettingsUpdate({ globalSpeedLimit: value });
-  sendJobsSnapshot();
-  schedulePersist();
-  return {
-    success: true,
-    globalSpeedLimit: settings.globalSpeedLimit,
-    settings
-  };
-});
-
-ipcMain.handle("settings:set-clipboard-watcher-enabled", async (_event, value) => {
-  const settings = applySettingsUpdate({ clipboardWatcherEnabled: value });
-  schedulePersist();
-  return {
-    success: true,
-    clipboardWatcherEnabled: settings.clipboardWatcherEnabled,
     settings
   };
 });

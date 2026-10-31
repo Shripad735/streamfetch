@@ -430,12 +430,15 @@ function App() {
             historyJobs={jobsApi.historyJobs}
             historyQuery={historyQuery}
             setHistoryQuery={setHistoryQuery}
+            selectedJob={jobsApi.selectedJob}
+            selectedJobId={jobsApi.selectedJobId}
+            onSelect={jobsApi.setSelectedJobId}
             onClear={jobsApi.clearFinished}
-            onSelect={(jobId) => {
-              jobsApi.setSelectedJobId(jobId);
+            onOpenFolder={showInFolder}
+            onRetry={(jobId) => {
+              jobsApi.resumeJob(jobId);
               setCurrentView("active-queue");
             }}
-            selectedJobId={jobsApi.selectedJobId}
           />
         )}
         {currentView === "settings" && (

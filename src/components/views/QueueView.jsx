@@ -1,3 +1,4 @@
+import { useState } from "react";
 import Card from "../ui/Card";
 import Button from "../ui/Button";
 import Badge from "../ui/Badge";
@@ -6,6 +7,7 @@ import ScrollArea from "../ui/ScrollArea";
 import DownloadCard from "../DownloadCard";
 import LogPanel from "../LogPanel";
 import PathActions from "../PathActions";
+import ConfirmDialog from "../dialogs/ConfirmDialog";
 import { statusLabel, statusTone } from "../../lib/app-formatters";
 
 const TONE_TO_BADGE = {
@@ -44,6 +46,7 @@ function QueueView({
   const inProgressJobs = activeJobs.filter((job) => ["downloading", "retrying", "paused"].includes(job.status));
   const finishedJobs = jobs.filter((job) => ["completed", "failed", "canceled"].includes(job.status)).slice(0, 12);
   const finishedCount = jobs.filter((job) => ["completed", "failed", "canceled"].includes(job.status)).length;
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   return (
     <div className="grid h-full min-h-0 gap-4 p-4 md:grid-cols-[minmax(320px,0.9fr)_minmax(0,1.3fr)] md:p-6">
@@ -55,7 +58,12 @@ function QueueView({
               {inProgressJobs.length} active · {queuedJobs.length} waiting · {finishedCount} finished
             </p>
           </div>
-          <Button size="sm" variant="ghost" onClick={onClearFinished} disabled={finishedCount === 0}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setConfirmClearOpen(true)}
+            disabled={finishedCount === 0}
+          >
             <Icon name="trash" className="h-3.5 w-3.5" />
             Clear
           </Button>
@@ -167,6 +175,20 @@ function QueueView({
           suggestedFileName={`${(selectedJob?.title || "streamfetch").slice(0, 60)}.log`}
         />
       </div>
+
+      <ConfirmDialog
+        open={confirmClearOpen}
+        title="Clear finished jobs?"
+        message={`This removes ${finishedCount} finished ${
+          finishedCount === 1 ? "job" : "jobs"
+        } and their logs from the queue and history. Files already downloaded stay on disk.`}
+        confirmLabel="Clear finished"
+        onConfirm={() => {
+          setConfirmClearOpen(false);
+          onClearFinished();
+        }}
+        onCancel={() => setConfirmClearOpen(false)}
+      />
     </div>
   );
 }

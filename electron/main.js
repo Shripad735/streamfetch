@@ -705,6 +705,10 @@ function sendToRenderer(channel, payload) {
   }
 }
 
+function sendFetchStatus(message) {
+  sendToRenderer("app:fetch-status", { message: String(message || "") });
+}
+
 function pushToast({ type, title, message, jobId }) {
   sendToRenderer("app:toast", { type, title, message, jobId, createdAt: Date.now() });
 
@@ -1903,16 +1907,19 @@ async function ensureYtDlpFresh() {
   }
 
   ytDlpRefreshPromise = (async () => {
+    sendFetchStatus("Checking the installed yt-dlp version...");
     const current = await runYtDlpCommand(["--version"], { timeoutMs: 30000 });
     if (current.code !== 0) {
       throw new Error(current.stderr.trim() || "Failed to get current yt-dlp version.");
     }
 
     const currentVersion = current.stdout.trim();
+    sendFetchStatus("Checking for a newer yt-dlp release...");
 
     try {
       const latestVersion = await fetchLatestYtDlpVersion();
       if (latestVersion && latestVersion !== currentVersion) {
+        sendFetchStatus(`Updating yt-dlp from ${currentVersion} to ${latestVersion}...`);
         await runYtDlpCommand(["-U"], { timeoutMs: 240000 });
         const updated = await runYtDlpCommand(["--version"], { timeoutMs: 30000 });
         const resolvedVersion = updated.code === 0 ? updated.stdout.trim() : currentVersion;
@@ -1946,6 +1953,7 @@ async function ensureYtDlpFresh() {
     }
   })().finally(() => {
     ytDlpRefreshPromise = null;
+    sendFetchStatus("");
   });
 
   return ytDlpRefreshPromise;
@@ -2016,6 +2024,9 @@ async function fetchVideoMetadataWithFallback({ url, cookiesFile, cookieBrowser 
 
   for (let index = 0; index < attempts.length; index += 1) {
     const attempt = attempts[index];
+    if (attempts.length > 1) {
+      sendFetchStatus(`Reading metadata with the ${attempt.label} client (${index + 1}/${attempts.length})...`);
+    }
     const args = buildMetadataArgs({
       url,
       cookiesFile,

@@ -30,6 +30,7 @@ function NewDownloadView({
   url,
   setUrl,
   fetchingInfo,
+  fetchStatus,
   onFetchInfo,
   onPasteFromClipboard,
   clipboardWatcherEnabled,
@@ -148,6 +149,12 @@ function NewDownloadView({
             <p className="mt-2 text-[11px] text-app-muted">
               Enter to inspect · Ctrl+Enter to queue · drag a link anywhere in the window
             </p>
+            {fetchingInfo && fetchStatus && (
+              <p className="mt-2 flex items-center gap-2 text-xs text-app-infoText">
+                <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-app-infoText" />
+                <span className="truncate">{fetchStatus}</span>
+              </p>
+            )}
             {!urlLooksValid && (
               <p className="mt-2 flex items-center gap-1.5 text-xs text-app-dangerText">
                 <Icon name="alert" className="h-3.5 w-3.5" />

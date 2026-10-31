@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   windowToggleMaximize: () => ipcRenderer.invoke("window:toggle-maximize"),
   windowClose: () => ipcRenderer.invoke("window:close"),
   onJobsUpdated: (callback) => subscribe("video:jobs-updated", callback),
+  onFetchStatus: (callback) => subscribe("app:fetch-status", callback),
   onClipboardUrlDetected: (callback) => subscribe("clipboard:url-detected", callback),
   onToast: (callback) => subscribe("app:toast", callback),
   onDownloadProgress: (callback) => subscribe("video:download-progress", callback),

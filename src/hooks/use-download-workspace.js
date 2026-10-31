@@ -48,6 +48,15 @@ export function useDownloadWorkspace({
   const [downloadFolder, setDownloadFolder] = useState("");
   const [workspaceHydrated, setWorkspaceHydrated] = useState(false);
   const [capabilities, setCapabilities] = useState({ ffmpeg: false, platform: "" });
+  const [fetchStatus, setFetchStatus] = useState("");
+
+  useEffect(() => {
+    if (!hasElectron || !window.electronAPI?.onFetchStatus) return undefined;
+
+    return window.electronAPI.onFetchStatus((payload) => {
+      setFetchStatus(String(payload?.message || ""));
+    });
+  }, [hasElectron]);
 
   useEffect(() => {
     if (!hasElectron || !window.electronAPI?.getCapabilities) return undefined;
@@ -217,6 +226,7 @@ export function useDownloadWorkspace({
       setUrl(normalizedUrl);
       setErrorMessage("");
       setFetchingInfo(true);
+      setFetchStatus("");
       setVideoInfo(null);
       closeNoFormatsPrompt();
       setActiveCookieBrowser("");
@@ -271,6 +281,7 @@ export function useDownloadWorkspace({
         pushToast({ type: "error", title: "Fetch Failed", message: error.message || "Unable to fetch metadata." });
       } finally {
         setFetchingInfo(false);
+        setFetchStatus("");
       }
     },
     [closeNoFormatsPrompt, handleNoFormats, hasElectron, pushToast]
@@ -366,6 +377,7 @@ export function useDownloadWorkspace({
     } finally {
       setCookieRetrying(false);
       setFetchingInfo(false);
+      setFetchStatus("");
     }
   }, [cookieBrowser, cookiePrompt, handleNoFormats, hasElectron, pushToast, selectQueueView, setSelectedJobId]);
 
@@ -431,6 +443,7 @@ export function useDownloadWorkspace({
     } finally {
       setCookieFileRetrying(false);
       setFetchingInfo(false);
+      setFetchStatus("");
     }
   }, [cookiePrompt, cookiesFilePath, handleNoFormats, hasElectron, pushToast, selectQueueView, setSelectedJobId]);
 
@@ -483,6 +496,7 @@ export function useDownloadWorkspace({
     setVideoInfo,
     fetchingInfo,
     setFetchingInfo,
+    fetchStatus,
     errorMessage,
     setErrorMessage,
     cookieBrowser,

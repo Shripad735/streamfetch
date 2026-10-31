@@ -415,6 +415,7 @@ function App() {
             url={workspace.url}
             setUrl={workspace.setUrl}
             fetchingInfo={workspace.fetchingInfo}
+            fetchStatus={workspace.fetchStatus}
             onFetchInfo={() => workspace.fetchInfoForUrl(workspace.url)}
             onPasteFromClipboard={pasteFromClipboard}
             clipboardWatcherEnabled={preferences.clipboardWatcherEnabled}

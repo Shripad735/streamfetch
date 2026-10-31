@@ -337,6 +337,7 @@ function App() {
               if (folder) setSettingsDraft((prev) => ({ ...prev, defaultOutputFolder: folder }));
             }}
             onToggleClipboard={() => updatePreferences({ clipboardWatcherEnabled: !preferences.clipboardWatcherEnabled })}
+            onThemeChange={(theme) => updatePreferences({ theme })}
             ytDlpState={ytDlpState}
             onCheckYtDlpUpdate={checkYtDlpUpdate}
             onRunYtDlpUpdate={runYtDlpUpdate}

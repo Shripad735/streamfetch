@@ -14,6 +14,7 @@ function SettingsView({
   onSave,
   onChooseDefaultFolder,
   onToggleClipboard,
+  onThemeChange,
   ytDlpState,
   onCheckYtDlpUpdate,
   onRunYtDlpUpdate,
@@ -38,7 +39,11 @@ function SettingsView({
               as="select"
               label="Theme"
               value={settingsDraft.theme}
-              onChange={(event) => setSettingsDraft((prev) => ({ ...prev, theme: event.target.value }))}
+              onChange={(event) => {
+                const nextTheme = event.target.value;
+                setSettingsDraft((prev) => ({ ...prev, theme: nextTheme }));
+                onThemeChange?.(nextTheme);
+              }}
             >
               <option value="light">Light</option>
               <option value="dark">Dark</option>

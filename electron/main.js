@@ -23,7 +23,7 @@ if (typeof electron === "string") {
   process.exit(result.status ?? 0);
 }
 
-const { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, shell } = electron;
+const { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, screen, shell } = electron;
 
 const QUALITY_OPTIONS = new Set(["best", "1080p", "720p", "480p", "240p", "144p"]);
 const CONCURRENT_FRAGMENT_OPTIONS = new Set([1, 4, 8, 16]);
@@ -85,14 +85,30 @@ function getStateFilePath() {
   return path.join(app.getPath("userData"), "streamfetch-state.json");
 }
 
+function getInitialWindowSize() {
+  const fallback = { width: 1320, height: 860 };
+  try {
+    const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+    return {
+      width: Math.min(fallback.width, Math.max(960, width - 80)),
+      height: Math.min(fallback.height, Math.max(640, height - 80))
+    };
+  } catch {
+    return fallback;
+  }
+}
+
 function createWindow() {
+  const { width, height } = getInitialWindowSize();
+
   mainWindow = new BrowserWindow({
-    width: 1320,
-    height: 860,
-    minWidth: 1080,
-    minHeight: 720,
+    width,
+    height,
+    minWidth: 960,
+    minHeight: 640,
     frame: false,
-    backgroundColor: "#F7F3EA",
+    show: false,
+    backgroundColor: theme === "dark" ? "#101520" : "#F8F9FB",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -107,6 +123,12 @@ function createWindow() {
   } else {
     mainWindow.loadFile(path.join(__dirname, "..", "dist", "index.html"));
   }
+
+  mainWindow.once("ready-to-show", () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
+    }
+  });
 
   mainWindow.webContents.on("did-finish-load", () => {
     resetClipboardWatcherState();

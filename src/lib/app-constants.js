@@ -17,8 +17,8 @@ export const COOKIE_BROWSER_OPTIONS = [
   { value: "brave", label: "Brave" }
 ];
 export const VIEW_ITEMS = [
-  { id: "new-download", label: "New Download", hint: "Capture and configure", metric: "Fetch" },
-  { id: "active-queue", label: "Active Queue", hint: "Track jobs and logs", metric: "Queue" },
-  { id: "history", label: "History", hint: "Search previous jobs", metric: "Archive" },
-  { id: "settings", label: "Settings", hint: "Defaults and maintenance", metric: "Prefs" }
+  { id: "new-download", label: "New Download", hint: "Paste and configure" },
+  { id: "active-queue", label: "Active Queue", hint: "Track jobs and logs" },
+  { id: "history", label: "History", hint: "Browse past downloads" },
+  { id: "settings", label: "Settings", hint: "Defaults and maintenance" }
 ];

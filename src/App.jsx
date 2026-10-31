@@ -249,6 +249,7 @@ function App() {
         viewMeta={viewMeta}
         runningJobId={jobsApi.runningJobId}
         counts={{ active: jobsApi.activeJobs.length, history: jobsApi.historyJobs.length }}
+        hasUpdate={appUpdateState.updateAvailable && !appUpdateState.dismissed}
         hasElectron={hasElectron}
         theme={preferences.theme}
         onThemeToggle={() => updatePreferences({ theme: preferences.theme === "dark" ? "light" : "dark" })}

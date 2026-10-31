@@ -1173,7 +1173,6 @@ function buildVideoStrategies(job, ffmpegPath) {
   const cap = QUALITY_HEIGHT[job.quality] || null;
   const capFilter = cap ? `[height<=${cap}]` : "";
   const hasFfmpeg = Boolean(ffmpegPath);
-  const isYoutubeSource = isYoutubeUrl(job.url);
   const strategies = [];
 
   if (job.selectedFormatId && job.selectedFormatId !== "auto") {
@@ -1188,14 +1187,16 @@ function buildVideoStrategies(job, ffmpegPath) {
   if (hasFfmpeg) {
     strategies.push(
       {
-        name: isYoutubeSource ? "Best combined or merged stream" : "Best merged stream",
-        format: isYoutubeSource ? `b${capFilter}/bv*${capFilter}+ba/b${capFilter}` : `bv*${capFilter}+ba/b${capFilter}`,
+        name: "Best video + best audio (merged)",
+        // `bv*+ba` first: `b` is the best *single-file* stream, which on YouTube
+        // is usually 720p even when 1080p+ exists as separate streams.
+        format: `bv*${capFilter}+ba/b${capFilter}/bv*${capFilter}`,
         useFfmpeg: true,
         mergeMp4: true
       },
       {
-        name: "Fallback muxed mp4 stream",
-        format: `best[ext=mp4][vcodec!=none][acodec!=none]${capFilter}/best[vcodec!=none][acodec!=none]${capFilter}`,
+        name: "Fallback single-file stream",
+        format: `b${capFilter}/best[ext=mp4][vcodec!=none][acodec!=none]${capFilter}`,
         useFfmpeg: false,
         mergeMp4: false
       },

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppShell from "./components/shell/AppShell";
 import CookiePromptDialog from "./components/dialogs/CookiePromptDialog";
 import NoFormatsDialog from "./components/dialogs/NoFormatsDialog";
@@ -90,29 +90,38 @@ function App() {
     [showNoFormatsPrompt]
   );
 
-  const jobsApi = useDownloadJobs({
-    hasElectron,
-    pushToast,
-    onAuthRequired: (payload) => {
-      workspace.openCookiePromptForDownload(payload);
-      setCurrentView("new-download");
-    },
-    onClipboardDetected: (detectedUrl) => {
+  const workspaceRef = useRef(null);
+
+  const handleAuthRequired = useCallback((payload) => {
+    workspaceRef.current?.openCookiePromptForDownload(payload);
+    setCurrentView("new-download");
+  }, []);
+
+  const handleClipboardDetected = useCallback(
+    (detectedUrl) => {
       const toastId = `clipboard-${Date.now()}-${Math.random().toString(16).slice(2)}`;
       pushToast({
         id: toastId,
         type: "info",
-        title: "Clipboard Link Detected",
-        message: "Copied YouTube link ready to inspect.",
+        title: "Clipboard link detected",
+        message: "A copied link is ready to inspect.",
         actionLabel: "Fetch this",
         durationMs: 10000,
         onAction: () => {
           dismissToast(toastId);
           setCurrentView("new-download");
-          void workspace.fetchInfoForUrl(detectedUrl);
+          void workspaceRef.current?.fetchInfoForUrl(detectedUrl);
         }
       });
     },
+    [dismissToast, pushToast]
+  );
+
+  const jobsApi = useDownloadJobs({
+    hasElectron,
+    pushToast,
+    onAuthRequired: handleAuthRequired,
+    onClipboardDetected: handleClipboardDetected,
     onNoFormats: showFormatExtractionError
   });
 
@@ -126,6 +135,10 @@ function App() {
     showFormatExtractionError,
     closeNoFormatsPrompt
   });
+
+  useEffect(() => {
+    workspaceRef.current = workspace;
+  }, [workspace]);
 
   const fetchInfoForUrl = workspace.fetchInfoForUrl;
 

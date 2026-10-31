@@ -20,8 +20,9 @@ permissions:
   contents: write
 
 env:
-  YTDLP_VERSION: "2026.03.17"
-  FFMPEG_WINDOWS_PACKAGE: "ffmpeg-8.1-essentials_build.zip"
+  YTDLP_VERSION: "2026.10.26"
+  FFMPEG_WINDOWS_URL: "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
+  FFMPEG_WINDOWS_CHECKSUMS_URL: "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256"
 
 jobs:
   build-windows:
@@ -71,21 +72,38 @@ jobs:
       - name: Bundle Windows binaries
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force -Path bin | Out-Null
           $ProgressPreference = "SilentlyContinue"
 
-          $ffmpegBaseUrl = "https://www.gyan.dev/ffmpeg/builds/packages"
-          $ffmpegPackage = $env:FFMPEG_WINDOWS_PACKAGE
-          $ffmpegZipPath = Join-Path $env:RUNNER_TEMP $ffmpegPackage
-          $ffmpegHashPath = "$ffmpegZipPath.sha256"
+          $ffmpegUrl = $env:FFMPEG_WINDOWS_URL
+          $ffmpegFileName = Split-Path $ffmpegUrl -Leaf
+          $ffmpegZipPath = Join-Path $env:RUNNER_TEMP $ffmpegFileName
+          $ffmpegSumsPath = Join-Path $env:RUNNER_TEMP "ffmpeg-checksums.sha256"
           $ffmpegExtractDir = Join-Path $env:RUNNER_TEMP "ffmpeg-windows"
 
-          Invoke-WebRequest -Uri "$ffmpegBaseUrl/$ffmpegPackage" -OutFile $ffmpegZipPath
-          Invoke-WebRequest -Uri "$ffmpegBaseUrl/$ffmpegPackage.sha256" -OutFile $ffmpegHashPath
+          curl.exe -fL --retry 4 --retry-delay 5 --retry-all-errors -o $ffmpegZipPath $ffmpegUrl
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ffmpegZipPath)) {
+            Write-Error "Could not download the Windows FFmpeg build from $ffmpegUrl"
+            exit 1
+          }
 
-          $expectedFfmpegHash = (Get-Content -Path $ffmpegHashPath -Raw).Trim().ToUpper()
-          if (-not $expectedFfmpegHash -or $expectedFfmpegHash.Length -ne 64) {
-            Write-Error "Could not parse SHA-256 for Windows FFmpeg package."
+          curl.exe -fL --retry 4 --retry-delay 5 --retry-all-errors -o $ffmpegSumsPath $env:FFMPEG_WINDOWS_CHECKSUMS_URL
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ffmpegSumsPath)) {
+            Write-Error "Could not download the FFmpeg checksum list."
+            exit 1
+          }
+
+          $ffmpegChecksums = @{}
+          Get-Content -Path $ffmpegSumsPath | ForEach-Object {
+            if ($_ -match '^([a-fA-F0-9]{64})\s+\*?(.+)$') {
+              $ffmpegChecksums[$matches[2].Trim()] = $matches[1].ToUpper()
+            }
+          }
+
+          $expectedFfmpegHash = $ffmpegChecksums[$ffmpegFileName]
+          if (-not $expectedFfmpegHash) {
+            Write-Error "Could not find a SHA-256 entry for $ffmpegFileName."
             exit 1
           }
 
@@ -116,8 +134,12 @@ jobs:
           Write-Host "Bundled FFmpeg: $([Math]::Round((Get-Item 'bin/ffmpeg.exe').Length / 1MB, 2)) MB"
 
           $baseUrl = "https://github.com/yt-dlp/yt-dlp/releases/download/$env:YTDLP_VERSION"
-          Invoke-WebRequest -Uri "$baseUrl/yt-dlp.exe" -OutFile "bin/yt-dlp.exe"
-          Invoke-WebRequest -Uri "$baseUrl/SHA2-256SUMS" -OutFile "bin/SHA2-256SUMS"
+          curl.exe -fL --retry 4 --retry-delay 5 --retry-all-errors -o "bin/yt-dlp.exe" "$baseUrl/yt-dlp.exe"
+          curl.exe -fL --retry 4 --retry-delay 5 --retry-all-errors -o "bin/SHA2-256SUMS" "$baseUrl/SHA2-256SUMS"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "Could not download yt-dlp $env:YTDLP_VERSION for Windows."
+            exit 1
+          }
 
           $checksumLine = Select-String -Path "bin/SHA2-256SUMS" -Pattern '^([a-fA-F0-9]{64})\s+\*?yt-dlp\.exe$' | Select-Object -First 1
           if (-not $checksumLine) {

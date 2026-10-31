@@ -52,6 +52,8 @@ function App() {
     error: ""
   });
 
+  const [capabilities, setCapabilities] = useState({ ffmpeg: false, platform: "" });
+
   const { toasts, pushToast, dismissToast } = useToastCenter();
   const { preferences, preferencesLoaded, updatePreferences } = usePreferences(hasElectron, pushToast);
   const [settingsDraft, setSettingsDraft] = useState({
@@ -233,6 +235,26 @@ function App() {
       .catch((error) => {
         if (disposed) return;
         setAppUpdateState((prev) => ({ ...prev, checked: true, error: error.message || "App update check failed." }));
+      });
+
+    return () => {
+      disposed = true;
+    };
+  }, [hasElectron]);
+
+  useEffect(() => {
+    let disposed = false;
+    if (!hasElectron || !window.electronAPI?.getCapabilities) return () => {};
+
+    window.electronAPI
+      .getCapabilities()
+      .then((payload) => {
+        if (disposed) return;
+        setCapabilities({ ffmpeg: Boolean(payload?.ffmpeg), platform: payload?.platform || "" });
+      })
+      .catch(() => {
+        if (disposed) return;
+        setCapabilities({ ffmpeg: false, platform: "" });
       });
 
     return () => {
@@ -460,6 +482,7 @@ function App() {
             appUpdateState={appUpdateState}
             onOpenAppUpdate={() => openExternal(appUpdateState.releaseUrl || "https://github.com/Shripad735/streamfetch/releases/latest")}
             onOpenRepo={() => openExternal(PROJECT_REPO_URL)}
+            capabilities={capabilities}
             hasElectron={hasElectron}
           />
         )}

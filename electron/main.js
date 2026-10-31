@@ -23,7 +23,7 @@ if (typeof electron === "string") {
   process.exit(result.status ?? 0);
 }
 
-const { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, screen, shell } = electron;
+const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, screen, shell } = electron;
 
 const QUALITY_OPTIONS = new Set(["best", "1080p", "720p", "480p", "240p", "144p"]);
 const CONCURRENT_FRAGMENT_OPTIONS = new Set([1, 4, 8, 16]);
@@ -133,6 +133,24 @@ function createWindow() {
   mainWindow.webContents.on("did-finish-load", () => {
     resetClipboardWatcherState();
     sendJobsSnapshot();
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isValidHttpUrl(url)) {
+      void shell.openExternal(url);
+    }
+    return { action: "deny" };
+  });
+
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+    const isAllowed = (devServerUrl && url.startsWith(devServerUrl)) || url.startsWith("file://");
+    if (isAllowed) return;
+
+    event.preventDefault();
+    if (isValidHttpUrl(url)) {
+      void shell.openExternal(url);
+    }
   });
 }
 
@@ -679,7 +697,11 @@ function sendToRenderer(channel, payload) {
 
 function pushToast({ type, title, message, jobId }) {
   sendToRenderer("app:toast", { type, title, message, jobId, createdAt: Date.now() });
-  if (Notification.isSupported()) {
+
+  const windowFocused = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused());
+  const quietType = type === "info" || type === "warn";
+
+  if (!windowFocused && !quietType && Notification.isSupported()) {
     const notification = new Notification({
       title: title || "StreamFetch",
       body: message || ""
@@ -2650,7 +2672,60 @@ ipcMain.handle("ytdlp:update", async () => {
   };
 });
 
+function buildApplicationMenu() {
+  const isMac = process.platform === "darwin";
+  const template = [];
+
+  if (isMac) {
+    template.push({ role: "appMenu" });
+  }
+
+  template.push({
+    label: "Edit",
+    submenu: [
+      { role: "undo" },
+      { role: "redo" },
+      { type: "separator" },
+      { role: "cut" },
+      { role: "copy" },
+      { role: "paste" },
+      { role: "selectAll" }
+    ]
+  });
+
+  template.push({
+    label: "View",
+    submenu: [{ role: "toggleDevTools" }, { type: "separator" }, { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }]
+  });
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      createWindow();
+      return;
+    }
+
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  });
+}
+
 app.whenReady().then(() => {
+  if (!hasSingleInstanceLock) return;
+
+  if (process.platform === "win32") {
+    app.setAppUserModelId("com.streamfetch.app");
+  }
+
+  buildApplicationMenu();
   ensureManagedYtDlpPath();
   loadState();
   createWindow();
